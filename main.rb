@@ -8,7 +8,12 @@ class App < Sinatra::Base
   # Each place costs about a second because of the geocoding rate limit.
   MAX_PLACES = 10
 
+  # Nominatim returns at most 40 results, and not the nearest ones first, so start
+  # with an area small enough to get every station in it. Each step costs a second.
+  STATION_SEARCH_KM = [1, 3, 10]
+
   FoundPlace = Struct.new(:name, :address, :lat, :lon)
+  Station = Struct.new(:name, :lat, :lon, :km)
 
   enable :logging
   set :static_cache_control, [:public, :max_age => 86400]
@@ -46,6 +51,7 @@ class App < Sinatra::Base
     rendezvous = find_rendezvous
     @m = rendezvous.place
     @places = rendezvous.places
+    @station = find_nearest_station(@m)
     slim :result
   end
 
@@ -72,6 +78,35 @@ class App < Sinatra::Base
       result = Machiawase::GeocodingError.wrap { Geocoder.search(name).first }
       raise Machiawase::PlaceNotFound.new(name) unless result
       FoundPlace.new(name, result.address, *result.coordinates)
+    end
+
+    # Returns nil if there is none nearby. The page is still useful without it,
+    # so a failed lookup is not an error either.
+    def find_nearest_station(place)
+      STATION_SEARCH_KM.each do |km|
+        # The area is a square, so its corners are farther away than km.
+        nearest = stations_around(place, km).select { |station| station.km <= km }.min_by(&:km)
+        return nearest if nearest
+      end
+      nil
+    rescue Machiawase::GeocodingError => e
+      logger.error e.message
+      nil
+    end
+
+    def stations_around(place, km)
+      center = [place.lat, place.lon]
+      south, west, north, east = Geocoder::Calculations.bounding_box(center, km, :units => :km)
+      params = { :viewbox => [west, south, east, north].join(','), :bounded => 1, :limit => 40 }
+      results = Machiawase::GeocodingError.wrap { Geocoder.search('[railway=station]', :params => params) }
+      results.reject { |result| result.data['name'].to_s.empty? }.map do |result|
+        distance = Geocoder::Calculations.distance_between(center, result.coordinates, :units => :km)
+        Station.new("#{result.data['name'].delete_suffix('駅')}駅", *result.coordinates, distance)
+      end
+    end
+
+    def format_distance(km)
+      km < 1 ? "#{(km * 1000).round(-1)}m" : "#{km.round(1)}km"
     end
 
     def fail_with(code, message)
