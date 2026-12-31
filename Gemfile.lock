@@ -10,7 +10,7 @@ GEM
       base64 (>= 0.1.0)
       csv (>= 3.0.0)
     logger (1.7.0)
-    machiawase (0.8.0)
+    machiawase (0.9.0)
       geocoder (~> 1.8)
       msgpack (~> 1.2)
     minitest (6.1.0)
@@ -78,7 +78,7 @@ PLATFORMS
 
 DEPENDENCIES
   foreman
-  machiawase (~> 0.8.0)
+  machiawase (~> 0.9.0)
   minitest
   newrelic_rpm
   puma
@@ -96,7 +96,7 @@ CHECKSUMS
   foreman (0.90.0) sha256=ff675e2d47b607ac58714a6d4ac3e1ee8f06f41d8db084531c31961e2c3f117c
   geocoder (1.8.7) sha256=7dd19219b84cbf5a673120db906ade6c70e056592469f06b3b6ddf425fc82356
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
-  machiawase (0.8.0) sha256=81d119e6afc2b2fe03cd83b7fa150dc8b6589c8ab6db960ed400482f418a8f31
+  machiawase (0.9.0) sha256=bf9277f9e82172e0af4fc9f6319cd562dd7b44993e370a67b7ed71a1974a19aa
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
   msgpack (1.8.8) sha256=c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
   multi_json (1.21.2) sha256=245531eaf54bdba57aba515ff08b4503505c5e09911daa89c5a561e2f85bea8e
