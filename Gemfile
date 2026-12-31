@@ -5,8 +5,7 @@ gem "sinatra", "~> 4.2", :require => "sinatra/base"
 gem "puma"
 gem "rackup"
 gem "slim"
-gem "machiawase"
-gem "geocoder", "~> 1.8.7" # geocoding.rb overrides one of its private methods
+gem "machiawase", "~> 0.8.0"
 gem "newrelic_rpm", :require => false
 
 group :development do

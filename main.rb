@@ -1,7 +1,6 @@
 require 'bundler'
 Bundler.require
 require 'uri'
-require './geocoding'
 
 Slim::Engine.set_options :pretty => true
 
@@ -54,17 +53,13 @@ class App < Sinatra::Base
       fail_with 400, '場所を入力してください' if names.empty?
       fail_with 400, "場所は#{MAX_PLACES}か所までです" if names.size > MAX_PLACES
 
-      places = names.map do |name|
-        coordinates = Geocoder.coordinates(name)
-        fail_with 404, "「#{name}」が見つかりませんでした" unless coordinates
-        Machiawase::Place.new(*coordinates)
-      end
-      place = Machiawase::Rendezvous.new(*places).place
-      # Place#address swallows errors, so look it up here first; it then hits the cache.
-      Geocoder.address([place.lat, place.lon])
+      place = Machiawase.where(*names)
+      place.address # Look it up now so that a failure is handled here.
       place
-    rescue Geocoder::Error, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
-      logger.error "geocoding failed: #{e.class}: #{e.message}"
+    rescue Machiawase::PlaceNotFound => e
+      fail_with 404, "「#{e.place_name}」が見つかりませんでした"
+    rescue Machiawase::GeocodingError => e
+      logger.error e.message
       fail_with 502, '住所検索サービスに接続できませんでした。しばらくしてからお試しください'
     end
 
