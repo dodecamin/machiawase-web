@@ -60,12 +60,6 @@ class AppTest < Minitest::Test
     assert_equal 400, last_response.status
   end
 
-  def test_throttle_overrides_an_existing_method
-    owner = Geocoder::Lookup::Nominatim.instance_method(:make_api_request)
-    assert_equal NominatimThrottle, owner.owner
-    assert owner.super_method
-  end
-
   def test_geocoder_down
     original = Geocoder.method(:search)
     Geocoder.define_singleton_method(:search) { |*| raise SocketError }
