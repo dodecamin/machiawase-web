@@ -5,12 +5,16 @@ require 'uri'
 Slim::Engine.set_options :pretty => true
 
 class App < Sinatra::Base
-  # Each place costs about a second because of the geocoding rate limit.
+  # Each place costs a second, or up to three for a station, because of the geocoding rate limit.
   MAX_PLACES = 10
 
   # Nominatim returns at most 40 results, and not the nearest ones first, so start
   # with an area small enough to get every station in it. Each step costs a second.
   STATION_SEARCH_KM = [1, 3, 10]
+
+  # The special phrase that makes Nominatim return only stations.
+  STATION_PHRASE = '[railway=station]'
+  STATION_TYPES = [%w[railway station], %w[railway halt], %w[building train_station]]
 
   FoundPlace = Struct.new(:name, :address, :lat, :lon)
   Station = Struct.new(:name, :lat, :lon, :km)
@@ -75,9 +79,29 @@ class App < Sinatra::Base
 
     # Like Machiawase::Place.geocode, but keeps what was matched so that the page can show it.
     def find_place(name)
-      result = Machiawase::GeocodingError.wrap { Geocoder.search(name).first }
+      result = find_station(name) || search(name).first
       raise Machiawase::PlaceNotFound.new(name) unless result
       FoundPlace.new(name, result.address, *result.coordinates)
+    end
+
+    # Searching for "仙台駅" as it is can match a restaurant with a similar name, because
+    # stations are registered as just "仙台". So look for a station with exactly that name.
+    def find_station(name)
+      return unless name.end_with?('駅')
+      query = name.delete_suffix('駅').strip
+      station_name = query.split.last # "宮城県 仙台駅" is fine too.
+      return unless station_name
+
+      # The plain name finds most stations. The phrase finds the rest, such as 仙台, but
+      # misses many others, so it takes both. Only Japan, as 岡山 is a station in Taiwan too.
+      [query, "#{query} #{STATION_PHRASE}"].lazy.flat_map { |q| search(q, :countrycodes => 'jp', :limit => 40) }.find do |result|
+        STATION_TYPES.include?(result.data.values_at('class', 'type')) &&
+          result.data['name'].to_s.delete_suffix('駅') == station_name
+      end
+    end
+
+    def search(query, params = {})
+      Machiawase::GeocodingError.wrap { Geocoder.search(query, :params => params) }
     end
 
     # Returns nil if there is none nearby. The page is still useful without it,
@@ -98,8 +122,7 @@ class App < Sinatra::Base
       center = [place.lat, place.lon]
       south, west, north, east = Geocoder::Calculations.bounding_box(center, km, :units => :km)
       params = { :viewbox => [west, south, east, north].join(','), :bounded => 1, :limit => 40 }
-      results = Machiawase::GeocodingError.wrap { Geocoder.search('[railway=station]', :params => params) }
-      results.reject { |result| result.data['name'].to_s.empty? }.map do |result|
+      search(STATION_PHRASE, params).reject { |result| result.data['name'].to_s.empty? }.map do |result|
         distance = Geocoder::Calculations.distance_between(center, result.coordinates, :units => :km)
         Station.new("#{result.data['name'].delete_suffix('駅')}駅", *result.coordinates, distance)
       end

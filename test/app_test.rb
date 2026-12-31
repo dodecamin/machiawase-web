@@ -52,6 +52,29 @@ class AppTest < Minitest::Test
     refute_includes last_response.body, '<script>alert'
   end
 
+  STATION = { 'class' => 'railway', 'type' => 'station' }
+
+  def matched_address(name)
+    get "/rendezvous?#{query(name)}"
+    JSON.parse(CGI.unescapeHTML(last_response.body[/data-places="([^"]*)"/, 1])).first['address']
+  end
+
+  def test_station_is_preferred_to_other_places
+    Geocoder::Lookup::Test.add_stub('仙台', [
+      { 'class' => 'boundary', 'type' => 'administrative', 'name' => '仙台', 'address' => '仙台市', 'coordinates' => [38.2, 140.8] },
+      STATION.merge('name' => '東仙台', 'address' => '東仙台駅', 'coordinates' => [38.2, 140.9]),
+      STATION.merge('name' => '仙台', 'address' => '仙台駅', 'coordinates' => [38.2, 140.8])
+    ])
+    assert_equal '仙台駅', matched_address('仙台駅')
+    assert_equal '仙台市', matched_address('仙台')
+  end
+
+  def test_station_found_only_among_stations
+    Geocoder::Lookup::Test.add_stub('宮城県 仙台', [])
+    Geocoder::Lookup::Test.add_stub('宮城県 仙台 [railway=station]', [STATION.merge('name' => '仙台', 'address' => '仙台駅', 'coordinates' => [38.2, 140.8])])
+    assert_equal '仙台駅', matched_address('宮城県 仙台駅')
+  end
+
   def test_shows_nearest_station
     stub_stations(['遠い', 35.708, 139.7], ['近い', 35.703, 139.7], [nil, 35.7, 139.7])
     get "/rendezvous?#{query('渋谷駅', '東京駅')}"
