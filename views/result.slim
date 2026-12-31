@@ -5,16 +5,34 @@ script src="/assets/vendor/leaflet/leaflet.js"
     h1 街合わせ
   section.main
     h2 = @m.address
-    #map_canvas style="width:100%; height:300px" data-lat=@m.lat data-lon=@m.lon
+    #map_canvas style="width:100%; height:300px" data-lat=@m.lat data-lon=@m.lon data-places=JSON.generate(@places.map(&:to_h))
     javascript:
       var canvas = document.getElementById("map_canvas");
       var latlng = [Number(canvas.dataset.lat), Number(canvas.dataset.lon)];
-      var map = L.map(canvas).setView(latlng, 15);
+      var places = JSON.parse(canvas.dataset.places);
+      var map = L.map(canvas);
       L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
         maxZoom: 18,
         attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a> | 住所検索 &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
       }).addTo(map);
-      L.marker(latlng).addTo(map);
+      var color = "#d9534f";
+      var bounds = L.latLngBounds([latlng]);
+      places.forEach(function (place) {
+        var from = [place.lat, place.lon];
+        // Leaflet treats strings as HTML, so pass the user's text as a text node.
+        var label = document.createElement("span");
+        label.textContent = place.name;
+        L.polyline([from, latlng], {color: color, weight: 2, dashArray: "6 6"}).addTo(map);
+        L.circleMarker(from, {color: color, radius: 7, fillOpacity: 0.8}).bindTooltip(label, {permanent: true, direction: "top", offset: [0, -6]}).addTo(map);
+        bounds.extend(from);
+      });
+      L.marker(latlng, {zIndexOffset: 1000}).addTo(map);
+      map.fitBounds(bounds, {padding: [50, 50], maxZoom: 15});
+    ul.places.list-unstyled
+      - @places.each do |place|
+        li
+          strong = place.name
+          |  → #{place.address}
     small
       a href="https://www.google.com/maps/search/?api=1&query=#{@m.lat},#{@m.lon}" 大きな地図で見る
     == slim :_form
