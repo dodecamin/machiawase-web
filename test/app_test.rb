@@ -84,6 +84,14 @@ class AppTest < Minitest::Test
     refute_includes last_response.body, '最寄り駅'
   end
 
+  def test_link_to_location_iq
+    get '/'
+    refute_includes last_response.body, 'LocationIQ'
+    Geocoder.configure(:lookup => :location_iq)
+    get '/'
+    assert_includes last_response.body, '<a href="https://locationiq.com">Search by LocationIQ.com</a>'
+  end
+
   def test_json_and_msgpack
     get "/rendezvous.json?#{query('渋谷駅', '東京駅')}"
     json = JSON.parse(last_response.body)

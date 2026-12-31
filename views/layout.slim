@@ -8,3 +8,6 @@ html lang="ja"
     title 街合わせ
   body
     == yield
+    - if location_iq?
+      p.container
+        a href="https://locationiq.com" Search by LocationIQ.com
