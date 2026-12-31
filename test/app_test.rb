@@ -16,10 +16,16 @@ class AppTest < Minitest::Test
     stub.add_stub('渋谷駅', [{ 'address' => '渋谷区', 'coordinates' => [35.6, 139.6] }])
     stub.add_stub('東京駅', [{ 'address' => '千代田区', 'coordinates' => [35.8, 139.8] }])
     stub.add_stub('どこか', [])
+    stub.add_stub('[railway=station]', [])
     stub.set_default_stub([{ 'address' => '東京都', 'coordinates' => [35.7, 139.7] }])
   end
 
   def query(*names) = names.map { |n| URI.encode_uri_component(n) }.join(',')
+
+  def stub_stations(*stations)
+    results = stations.map { |name, lat, lon| { 'name' => name, 'coordinates' => [lat, lon] } }
+    Geocoder::Lookup::Test.add_stub('[railway=station]', results)
+  end
 
   def test_index
     get '/'
@@ -44,6 +50,38 @@ class AppTest < Minitest::Test
     get "/rendezvous?#{query(name)}"
     assert last_response.ok?
     refute_includes last_response.body, '<script>alert'
+  end
+
+  def test_shows_nearest_station
+    stub_stations(['遠い', 35.708, 139.7], ['近い', 35.703, 139.7], [nil, 35.7, 139.7])
+    get "/rendezvous?#{query('渋谷駅', '東京駅')}"
+    assert last_response.ok?
+    assert_match(/最寄り駅: 近い駅（直線で約3\d0m）/, last_response.body)
+    refute_includes last_response.body, '遠い'
+  end
+
+  def test_widens_the_search_for_a_station
+    stub_stations(['少し遠い', 35.75, 139.7])
+    get "/rendezvous?#{query('渋谷駅', '東京駅')}"
+    assert_match(/最寄り駅: 少し遠い駅（直線で約5\.\dkm）/, last_response.body)
+  end
+
+  def test_no_station_nearby
+    stub_stations(['遠すぎる', 36.0, 139.7])
+    get "/rendezvous?#{query('渋谷駅', '東京駅')}"
+    assert last_response.ok?
+    refute_includes last_response.body, '最寄り駅'
+  end
+
+  def test_result_is_shown_when_the_station_lookup_fails
+    # Reading a result fails the way a lookup does when there is no connection.
+    results = Object.new
+    def results.map(*) = raise(Timeout::Error)
+    Geocoder::Lookup::Test.add_stub('[railway=station]', results)
+    get "/rendezvous?#{query('渋谷駅', '東京駅')}"
+    assert last_response.ok?
+    assert_includes last_response.body, '東京都'
+    refute_includes last_response.body, '最寄り駅'
   end
 
   def test_json_and_msgpack
