@@ -8,10 +8,6 @@ class App < Sinatra::Base
   # Each place costs a second, or up to three for a station, because of the geocoding rate limit.
   MAX_PLACES = 10
 
-  # Nominatim returns at most 40 results, and not the nearest ones first, so start
-  # with an area small enough to get every station in it. Each step costs a second.
-  STATION_SEARCH_KM = [1, 3, 10]
-
   Station = Struct.new(:name, :lat, :lon, :km)
 
   enable :logging
@@ -75,26 +71,17 @@ class App < Sinatra::Base
     # Returns nil if there is none nearby. The page is still useful without it,
     # so a failed lookup is not an error either.
     def find_nearest_station(place)
-      STATION_SEARCH_KM.each do |km|
-        # The area is a square, so its corners are farther away than km.
-        nearest = stations_around(place, km).select { |station| station.km <= km }.min_by(&:km)
-        return nearest if nearest
-      end
-      nil
+      station = Machiawase::Station.nearest(place.lat, place.lon) or return
+      km = Geocoder::Calculations.distance_between([place.lat, place.lon], [station.lat, station.lon], :units => :km)
+      Station.new(station.name, station.lat, station.lon, km)
     rescue Machiawase::GeocodingError => e
       logger.error e.message
       nil
     end
 
-    def stations_around(place, km)
-      center = [place.lat, place.lon]
-      south, west, north, east = Geocoder::Calculations.bounding_box(center, km, :units => :km)
-      params = { :viewbox => [west, south, east, north].join(','), :bounded => 1, :limit => 40 }
-      results = Machiawase::GeocodingError.wrap { Geocoder.search(Machiawase::Station::PHRASE, :params => params) }
-      results.reject { |result| result.data['name'].to_s.empty? }.map do |result|
-        distance = Geocoder::Calculations.distance_between(center, result.coordinates, :units => :km)
-        Station.new("#{result.data['name'].delete_suffix('駅')}駅", *result.coordinates, distance)
-      end
+    # LocationIQ requires a link to it.
+    def location_iq?
+      Geocoder.config.lookup == :location_iq
     end
 
     def format_distance(km)

@@ -15,3 +15,6 @@ services:
       # config/newrelic.yml still holds an old license key; send nothing with it.
       - key: NEW_RELIC_AGENT_ENABLED
         value: "false"
+      # Set the key in the dashboard. Without it, Nominatim is used.
+      - key: LOCATIONIQ_API_KEY
+        sync: false
