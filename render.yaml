@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: machiawase
+    runtime: ruby
+    plan: free
+    region: singapore
+    buildCommand: bundle install
+    startCommand: bundle exec puma -p $PORT config.ru
+    healthCheckPath: /
+    envVars:
+      - key: RACK_ENV
+        value: production
+      - key: BUNDLE_WITHOUT
+        value: development:test
+      # config/newrelic.yml still holds an old license key; send nothing with it.
+      - key: NEW_RELIC_AGENT_ENABLED
+        value: "false"

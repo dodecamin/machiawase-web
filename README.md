@@ -1,10 +1,27 @@
+# 街合わせ
+
+2つの場所の中間地点を地図に表示します。
+
+APIキーは不要です。住所検索は [Nominatim](https://nominatim.org/) (OpenStreetMap)、地図は[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)を使っています。
+
 ### Install:
+Ruby 3.3 以上 (3.x) が必要です。
+
     % bundle install
 
 ### Run:
-    % gem install foreman
-    % foreman start
+    % bundle exec foreman start
 
-### Deploy to Heroku:
-    % heroku create --stack cedar APP_NAME
-    % git push heroku master
+http://localhost:5000 を開きます。
+
+### Test:
+    % bundle exec ruby test/app_test.rb
+
+### API:
+    /rendezvous.json?渋谷駅,東京駅
+    /rendezvous.msgpack?渋谷駅,東京駅
+
+### Deploy to Render:
+`render.yaml` に設定があります。[Render](https://dashboard.render.com/blueprints) で New Blueprint Instance を選び、このリポジトリをつなぐと公開されます。
+
+無料プランでは、15分アクセスがないと停止し、次の表示に1分ほどかかります。
