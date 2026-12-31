@@ -13,8 +13,8 @@ class AppTest < Minitest::Test
     Geocoder.configure(:lookup => :test)
     stub = Geocoder::Lookup::Test
     stub.reset
-    stub.add_stub('渋谷駅', [{ 'coordinates' => [35.6, 139.6] }])
-    stub.add_stub('東京駅', [{ 'coordinates' => [35.8, 139.8] }])
+    stub.add_stub('渋谷駅', [{ 'address' => '渋谷区', 'coordinates' => [35.6, 139.6] }])
+    stub.add_stub('東京駅', [{ 'address' => '千代田区', 'coordinates' => [35.8, 139.8] }])
     stub.add_stub('どこか', [])
     stub.set_default_stub([{ 'address' => '東京都', 'coordinates' => [35.7, 139.7] }])
   end
@@ -33,6 +33,17 @@ class AppTest < Minitest::Test
     assert last_response.ok?
     assert_includes last_response.body, '東京都'
     assert_match(/data-lat="35\.7\d*"/, last_response.body)
+    assert_includes last_response.body, '渋谷区'
+    assert_includes last_response.body, '千代田区'
+    places = JSON.parse(CGI.unescapeHTML(last_response.body[/data-places="([^"]*)"/, 1]))
+    assert_equal [['渋谷駅', 35.6, 139.6], ['東京駅', 35.8, 139.8]], places.map { |place| place.values_at('name', 'lat', 'lon') }
+  end
+
+  def test_place_names_are_escaped
+    name = %q(<script>alert(1)</script>"')
+    get "/rendezvous?#{query(name)}"
+    assert last_response.ok?
+    refute_includes last_response.body, '<script>alert'
   end
 
   def test_json_and_msgpack

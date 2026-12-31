@@ -8,6 +8,8 @@ class App < Sinatra::Base
   # Each place costs about a second because of the geocoding rate limit.
   MAX_PLACES = 10
 
+  FoundPlace = Struct.new(:name, :address, :lat, :lon)
+
   enable :logging
   set :static_cache_control, [:public, :max_age => 86400]
 
@@ -26,12 +28,12 @@ class App < Sinatra::Base
 
   get '/rendezvous.json' do
     content_type :json
-    find_rendezvous.to_json
+    find_rendezvous.place.to_json
   end
 
   get '/rendezvous.msgpack' do
     content_type 'application/msgpack'
-    find_rendezvous.to_msgpack
+    find_rendezvous.place.to_msgpack
   end
 
   post '/rendezvous' do
@@ -41,7 +43,9 @@ class App < Sinatra::Base
 
   get '/rendezvous' do
     content_type :html
-    @m = find_rendezvous
+    rendezvous = find_rendezvous
+    @m = rendezvous.place
+    @places = rendezvous.places
     slim :result
   end
 
@@ -53,14 +57,21 @@ class App < Sinatra::Base
       fail_with 400, '場所を入力してください' if names.empty?
       fail_with 400, "場所は#{MAX_PLACES}か所までです" if names.size > MAX_PLACES
 
-      place = Machiawase.where(*names)
-      place.address # Look it up now so that a failure is handled here.
-      place
+      rendezvous = Machiawase::Rendezvous.new(*names.map { |name| find_place(name) })
+      rendezvous.address # Look it up now so that a failure is handled here.
+      rendezvous
     rescue Machiawase::PlaceNotFound => e
       fail_with 404, "「#{e.place_name}」が見つかりませんでした"
     rescue Machiawase::GeocodingError => e
       logger.error e.message
       fail_with 502, '住所検索サービスに接続できませんでした。しばらくしてからお試しください'
+    end
+
+    # Like Machiawase::Place.geocode, but keeps what was matched so that the page can show it.
+    def find_place(name)
+      result = Machiawase::GeocodingError.wrap { Geocoder.search(name).first }
+      raise Machiawase::PlaceNotFound.new(name) unless result
+      FoundPlace.new(name, result.address, *result.coordinates)
     end
 
     def fail_with(code, message)
