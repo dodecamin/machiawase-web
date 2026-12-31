@@ -21,6 +21,7 @@ http://localhost:5000 を開きます。
     /rendezvous.json?渋谷駅,東京駅
     /rendezvous.msgpack?渋谷駅,東京駅
 
-### Deploy to Heroku:
-    % heroku create APP_NAME
-    % git push heroku master
+### Deploy to Render:
+`render.yaml` に設定があります。[Render](https://dashboard.render.com/blueprints) で New Blueprint Instance を選び、このリポジトリをつなぐと公開されます。
+
+無料プランでは、15分アクセスがないと停止し、次の表示に1分ほどかかります。
