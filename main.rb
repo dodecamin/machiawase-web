@@ -5,14 +5,13 @@ require 'uri'
 Slim::Engine.set_options :pretty => true
 
 class App < Sinatra::Base
-  # Each place costs about a second because of the geocoding rate limit.
+  # Each place costs a second, or up to three for a station, because of the geocoding rate limit.
   MAX_PLACES = 10
 
   # Nominatim returns at most 40 results, and not the nearest ones first, so start
   # with an area small enough to get every station in it. Each step costs a second.
   STATION_SEARCH_KM = [1, 3, 10]
 
-  FoundPlace = Struct.new(:name, :address, :lat, :lon)
   Station = Struct.new(:name, :lat, :lon, :km)
 
   enable :logging
@@ -63,7 +62,7 @@ class App < Sinatra::Base
       fail_with 400, '場所を入力してください' if names.empty?
       fail_with 400, "場所は#{MAX_PLACES}か所までです" if names.size > MAX_PLACES
 
-      rendezvous = Machiawase::Rendezvous.new(*names.map { |name| find_place(name) })
+      rendezvous = Machiawase::Rendezvous.new(*names.map { |name| Machiawase::Place.find(name) })
       rendezvous.address # Look it up now so that a failure is handled here.
       rendezvous
     rescue Machiawase::PlaceNotFound => e
@@ -71,13 +70,6 @@ class App < Sinatra::Base
     rescue Machiawase::GeocodingError => e
       logger.error e.message
       fail_with 502, '住所検索サービスに接続できませんでした。しばらくしてからお試しください'
-    end
-
-    # Like Machiawase::Place.geocode, but keeps what was matched so that the page can show it.
-    def find_place(name)
-      result = Machiawase::GeocodingError.wrap { Geocoder.search(name).first }
-      raise Machiawase::PlaceNotFound.new(name) unless result
-      FoundPlace.new(name, result.address, *result.coordinates)
     end
 
     # Returns nil if there is none nearby. The page is still useful without it,
@@ -98,7 +90,7 @@ class App < Sinatra::Base
       center = [place.lat, place.lon]
       south, west, north, east = Geocoder::Calculations.bounding_box(center, km, :units => :km)
       params = { :viewbox => [west, south, east, north].join(','), :bounded => 1, :limit => 40 }
-      results = Machiawase::GeocodingError.wrap { Geocoder.search('[railway=station]', :params => params) }
+      results = Machiawase::GeocodingError.wrap { Geocoder.search(Machiawase::Station::PHRASE, :params => params) }
       results.reject { |result| result.data['name'].to_s.empty? }.map do |result|
         distance = Geocoder::Calculations.distance_between(center, result.coordinates, :units => :km)
         Station.new("#{result.data['name'].delete_suffix('駅')}駅", *result.coordinates, distance)

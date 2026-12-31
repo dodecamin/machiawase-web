@@ -5,7 +5,7 @@ gem "sinatra", "~> 4.2", :require => "sinatra/base"
 gem "puma"
 gem "rackup"
 gem "slim"
-gem "machiawase", "~> 0.8.0"
+gem "machiawase", "~> 0.9.0"
 gem "newrelic_rpm", :require => false
 
 group :development do
